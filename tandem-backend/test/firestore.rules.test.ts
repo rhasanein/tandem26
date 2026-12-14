@@ -36,6 +36,8 @@ beforeAll(async () => {
       role: "member",
     });
     await setDoc(doc(db, "invites/CODE2345"), {groupId: G});
+    await setDoc(doc(db, `groups/${G}/items/i1`), {title: "Hike"});
+    await setDoc(doc(db, `groups/${G}/activity/a1`), {type: "item_added"});
   });
 });
 afterAll(() => env.cleanup());
@@ -84,4 +86,24 @@ describe("groups", () => {
 describe("invites", () => {
   it("can't be read by clients, even members", () =>
     assertFails(getDoc(doc(as("alice"), "invites/CODE2345"))));
+});
+
+describe("bucket list and activity", () => {
+  it("members can read items and activity", async () => {
+    await assertSucceeds(getDoc(doc(as("bob"), `groups/${G}/items/i1`)));
+    await assertSucceeds(getDoc(doc(as("bob"), `groups/${G}/activity/a1`)));
+  });
+  it("outsiders can't read items or activity", async () => {
+    await assertFails(getDoc(doc(as("eve"), `groups/${G}/items/i1`)));
+    await assertFails(getDoc(doc(as("eve"), `groups/${G}/activity/a1`)));
+  });
+  it("members can't complete items directly", () =>
+    assertFails(setDoc(doc(as("bob"), `groups/${G}/items/i1`), {
+      title: "Hike",
+      completed: true,
+    })));
+  it("members can't forge activity entries", () =>
+    assertFails(setDoc(doc(as("bob"), `groups/${G}/activity/fake`), {
+      type: "item_completed",
+    })));
 });

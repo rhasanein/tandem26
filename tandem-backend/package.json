@@ -10,7 +10,9 @@
     "deploy": "firebase deploy --only functions",
     "logs": "firebase functions:log",
     "test": "npm run build && firebase emulators:exec --only auth,firestore,functions,storage --project demo-tandem \"vitest run\"",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "test:rules": "npm run build && firebase emulators:exec --only auth,firestore,functions,storage --project demo-tandem \"vitest run test/firestore.rules.test.ts test/storage.rules.test.ts\"",
+    "test:concurrency": "npm run build && firebase emulators:exec --only auth,firestore,functions,storage --project demo-tandem \"vitest run test/concurrency.test.ts\""
   },
   "engines": {
     "node": "22"

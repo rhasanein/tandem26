@@ -113,3 +113,29 @@ An append-only feed of what happened in the group.
 Each entry is written **in the same transaction** as the change it
 describes. A crash can't leave a completed item without its feed entry, and
 two people completing the same item at once produce exactly one entry.
+
+## groups/{groupId}/memories/{memoryId}
+
+A photo memory. The image lives in Cloud Storage. This document is its
+metadata.
+
+| Field           | Type            | Notes                                           |
+| --------------- | --------------- | ----------------------------------------------- |
+| `photoPath`     | string          | `groups/{groupId}/uploads/{uid}/{name}.jpg`     |
+| `caption`       | string \| null  | trimmed, max 200                                |
+| `itemId`        | string \| null  | the bucket-list item it's a memory of           |
+| `itemTitle`     | string \| null  | copied for display                              |
+| `createdBy`     | uid             |                                                 |
+| `createdByName` | string          | copied for display                              |
+| `createdAt`     | timestamp       | server time                                     |
+
+`memoryId` is the first 20 hex characters of `sha256(photoPath)`, so one
+upload can only ever become one memory, and retries are safe.
+
+### Cloud Storage: groups/{groupId}/uploads/{uid}/{file}
+
+Uploaded straight from the app (no function in the middle). `storage.rules`
+allows it only if the uploader is a group member (checked against the
+Firestore member doc), the folder is their own, the file is an image under
+10 MB, and nothing is stored at that path yet. Members can read, and nobody
+can overwrite or delete.

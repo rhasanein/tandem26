@@ -1,38 +1,11 @@
-import {FieldValue, Transaction} from "firebase-admin/firestore";
+import {FieldValue} from "firebase-admin/firestore";
 import {HttpsError, onCall} from "firebase-functions/v2/https";
+import {logActivity} from "./activity";
 import {db} from "./admin";
 import {requireRole} from "./membership";
 import {requireAuth, requireObject, requireString} from "./validation";
 
 export const ITEM_TITLE_MAX = 100;
-
-export type ActivityType = "item_added" | "item_completed";
-
-/**
- * Adds an activity entry to the group's feed inside a transaction. Every
- * change that shows up in the feed is written in the same transaction as
- * the change itself, so the feed can't miss an event or show one that
- * didn't happen.
- * @param {Transaction} tx The running transaction.
- * @param {string} groupId The group.
- * @param {object} entry What happened.
- * @return {string} The new activity document ID.
- */
-function logActivity(
-  tx: Transaction,
-  groupId: string,
-  entry: {
-    type: ActivityType;
-    actorUid: string;
-    actorName: string;
-    itemId: string;
-    itemTitle: string;
-  }
-): string {
-  const ref = db.collection(`groups/${groupId}/activity`).doc();
-  tx.create(ref, {...entry, createdAt: FieldValue.serverTimestamp()});
-  return ref.id;
-}
 
 /**
  * Adds an item to a group's bucket list. Members only.

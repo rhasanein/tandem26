@@ -1,0 +1,32 @@
+rules_version = '2';
+
+// Photos are uploaded straight from the app to Cloud Storage, so these rules
+// are the only thing between a client and the bucket. Membership is checked
+// against the same Firestore member document the functions use.
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isMember(groupId) {
+      return request.auth != null && firestore.exists(
+        /databases/(default)/documents/groups/$(groupId)/members/$(request.auth.uid)
+      );
+    }
+
+    // Each member uploads into their own folder inside the group.
+    match /groups/{groupId}/uploads/{uid}/{fileName} {
+      allow read: if isMember(groupId);
+      allow create: if isMember(groupId)
+        && request.auth.uid == uid
+        && resource == null
+        && request.resource.size < 10 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+      // Photos are immutable once uploaded, because a memory points at them.
+      // (`resource == null` above means "nothing is stored here yet".)
+      allow update, delete: if false;
+    }
+
+    // Everything else in the bucket is off limits.
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

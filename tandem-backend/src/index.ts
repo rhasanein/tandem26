@@ -7,3 +7,4 @@ export {createProfile} from "./profiles";
 export {createGroup, removeMember} from "./groups";
 export {createInvite, joinGroup} from "./invites";
 export {addBucketItem, completeBucketItem} from "./bucketList";
+export {createMemory} from "./memories";

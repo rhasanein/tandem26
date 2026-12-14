@@ -10,6 +10,12 @@ import {
   getFunctions,
   httpsCallable,
 } from "firebase/functions";
+import {
+  connectStorageEmulator,
+  getStorage,
+  ref,
+  uploadBytes,
+} from "firebase/storage";
 import {getApps, initializeApp} from "firebase-admin/app";
 import {getFirestore} from "firebase-admin/firestore";
 
@@ -17,6 +23,12 @@ import {getFirestore} from "firebase-admin/firestore";
 // safe to run anywhere. `firebase emulators:exec` sets the *_EMULATOR_HOST
 // variables that the Admin SDK reads.
 export const PROJECT_ID = "demo-tandem";
+export const BUCKET = `${PROJECT_ID}.appspot.com`;
+const CLIENT_CONFIG = {
+  projectId: PROJECT_ID,
+  apiKey: "fake-api-key",
+  storageBucket: BUCKET,
+};
 
 if (getApps().length === 0) {
   initializeApp({projectId: PROJECT_ID});
@@ -28,6 +40,8 @@ export interface TestUser {
   uid: string;
   /** Calls a callable function as this user. Resolves to its return value. */
   call<T = unknown>(name: string, data?: unknown): Promise<T>;
+  /** Uploads bytes to Cloud Storage as this user (storage.rules apply). */
+  upload(path: string, bytes: Uint8Array, contentType: string): Promise<void>;
   close(): Promise<void>;
 }
 
@@ -39,13 +53,15 @@ export interface TestUser {
  */
 export async function newUser(): Promise<TestUser> {
   const app = initClientApp(
-    {projectId: PROJECT_ID, apiKey: "fake-api-key"},
+    CLIENT_CONFIG,
     `user-${randomUUID()}`
   );
   const auth = getAuth(app);
   connectAuthEmulator(auth, "http://127.0.0.1:9099", {disableWarnings: true});
   const functions = getFunctions(app);
   connectFunctionsEmulator(functions, "127.0.0.1", 5001);
+  const storage = getStorage(app);
+  connectStorageEmulator(storage, "127.0.0.1", 9199);
 
   const cred = await createUserWithEmailAndPassword(
     auth,
@@ -57,6 +73,9 @@ export async function newUser(): Promise<TestUser> {
     uid: cred.user.uid,
     call: async <T>(name: string, data?: unknown) =>
       (await httpsCallable(functions, name)(data)).data as T,
+    upload: async (path, bytes, contentType) => {
+      await uploadBytes(ref(storage, path), bytes, {contentType});
+    },
     close: () => deleteApp(app),
   };
 }
@@ -72,7 +91,7 @@ export async function callSignedOut(
   data?: unknown
 ): Promise<unknown> {
   const app = initClientApp(
-    {projectId: PROJECT_ID, apiKey: "fake-api-key"},
+    CLIENT_CONFIG,
     `anon-${randomUUID()}`
   );
   const functions = getFunctions(app);

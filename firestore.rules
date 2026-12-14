@@ -9,10 +9,43 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    // Membership doc is the single source of truth for group access.
+    // Each exists() call counts as one document read.
+    function isMember(groupId) {
+      return signedIn() && exists(
+        /databases/$(database)/documents/groups/$(groupId)/members/$(request.auth.uid)
+      );
+    }
+
     // A user can read their own profile. Writes go through createProfile.
     match /users/{userId} {
       allow read: if signedIn() && request.auth.uid == userId;
       allow write: if false;
+    }
+
+    // Only members can see a group and its member list.
+    match /groups/{groupId} {
+      allow read: if isMember(groupId);
+      allow write: if false;
+
+      match /members/{memberId} {
+        allow read: if isMember(groupId);
+        allow write: if false;
+      }
+    }
+
+    // "Which groups am I in?" is a collection-group query over every
+    // members subcollection: where("uid", "==", myUid). Rules can't see
+    // the query, only each result, so allow reading a member doc anywhere
+    // as long as it is your own.
+    match /{path=**}/members/{memberId} {
+      allow read: if signedIn() && resource.data.uid == request.auth.uid;
+    }
+
+    // Invites are only read and written by functions. Keeping them
+    // unreadable stops anyone from listing valid codes.
+    match /invites/{code} {
+      allow read, write: if false;
     }
   }
 }

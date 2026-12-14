@@ -31,3 +31,50 @@ Why these choices:
   Firestore, so a client with a wrong (or faked) clock can't change them.
 - **Absent optional values are stored as `null`.** Every profile has the same
   shape, which keeps reads in the app simple.
+
+## groups/{groupId}
+
+| Field         | Type      | Rules                                       |
+| ------------- | --------- | ------------------------------------------- |
+| `name`        | string    | trimmed, 1–60 chars                         |
+| `createdBy`   | uid       | the caller of `createGroup`                 |
+| `createdAt`   | timestamp | server time                                 |
+| `memberCount` | number    | kept in sync in the same transaction as joins and removals, max 50 |
+
+**Written by:** `createGroup`, `joinGroup`, `removeMember`. **Read by:** members.
+
+### groups/{groupId}/members/{uid}
+
+| Field       | Type                    | Notes                                         |
+| ----------- | ----------------------- | --------------------------------------------- |
+| `uid`       | string                  | duplicated from the doc ID so collection-group queries can filter on it |
+| `firstName` | string                  | copied from the profile at join time          |
+| `role`      | `"owner"` \| `"member"` | exactly one owner per group                   |
+| `joinedAt`  | timestamp               | server time                                   |
+
+This document is the **single source of truth for access**. Functions check
+it with `requireRole()` and security rules check it with `exists()`.
+
+- **Why a subcollection and not a `memberIds` array on the group?** Roles
+  and join dates need a place to live, and a doc per member scales without
+  rewriting the whole group on every join. "Which groups am I in?" is a
+  collection-group query: `collectionGroup("members").where("uid", "==", me)`.
+- **Why copy `firstName`?** Profiles are private to their owner. Copying the
+  name onto the member doc lets friends see who is in the group without
+  opening up every profile. If someone renames themselves, a later
+  `updateProfile` would update these copies.
+
+## invites/{code}
+
+| Field       | Type          | Notes                                    |
+| ----------- | ------------- | ---------------------------------------- |
+| `groupId`   | string        | group the code joins                     |
+| `createdBy` | uid           | always an owner                          |
+| `createdAt` | timestamp     | server time                              |
+| `expiresAt` | timestamp     | 7 days after creation                    |
+| `maxUses`   | number \| null | null = unlimited                        |
+| `uses`      | number        | incremented in the join transaction      |
+
+**Written and read by functions only.** Clients never read invites, so codes
+can't be listed. The code is the document ID: joining is a direct lookup, and
+`create()` guarantees that codes are unique.

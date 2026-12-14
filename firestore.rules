@@ -44,6 +44,12 @@ service cloud.firestore {
         allow read: if isMember(groupId);
         allow write: if false;
       }
+
+      // Memory metadata. The photo itself lives in Cloud Storage.
+      match /memories/{memoryId} {
+        allow read: if isMember(groupId);
+        allow write: if false;
+      }
     }
 
     // "Which groups am I in?" is a collection-group query over every

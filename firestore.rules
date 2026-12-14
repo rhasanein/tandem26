@@ -32,6 +32,18 @@ service cloud.firestore {
         allow read: if isMember(groupId);
         allow write: if false;
       }
+
+      // Bucket list items and the activity feed: members read, functions
+      // write (so completing an item and logging it stay atomic).
+      match /items/{itemId} {
+        allow read: if isMember(groupId);
+        allow write: if false;
+      }
+
+      match /activity/{activityId} {
+        allow read: if isMember(groupId);
+        allow write: if false;
+      }
     }
 
     // "Which groups am I in?" is a collection-group query over every

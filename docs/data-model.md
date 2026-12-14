@@ -78,3 +78,38 @@ it with `requireRole()` and security rules check it with `exists()`.
 **Written and read by functions only.** Clients never read invites, so codes
 can't be listed. The code is the document ID: joining is a direct lookup, and
 `create()` guarantees that codes are unique.
+
+## groups/{groupId}/items/{itemId}
+
+A bucket-list item. `ownerUid: null` means it's on the shared list.
+Otherwise it's on that member's personal list, which the whole group can see.
+
+| Field         | Type             | Notes                                   |
+| ------------- | ---------------- | --------------------------------------- |
+| `title`       | string           | trimmed, 1–100 chars                    |
+| `ownerUid`    | uid \| null      | null = shared                           |
+| `createdBy`   | uid              |                                         |
+| `createdAt`   | timestamp        | server time                             |
+| `completed`   | boolean          |                                         |
+| `completedBy` | uid \| null      | who tapped "done"                       |
+| `completedAt` | timestamp \| null | server time                            |
+
+**Written by:** `addBucketItem`, `completeBucketItem`. **Read by:** members.
+Personal items can only be completed by their owner.
+
+## groups/{groupId}/activity/{activityId}
+
+An append-only feed of what happened in the group.
+
+| Field       | Type                                | Notes                    |
+| ----------- | ----------------------------------- | ------------------------ |
+| `type`      | `"item_added"` \| `"item_completed"` | more types later (memories) |
+| `actorUid`  | uid                                 |                          |
+| `actorName` | string                              | copied so the feed renders without extra reads |
+| `itemId`    | string                              |                          |
+| `itemTitle` | string                              | copied for the same reason |
+| `createdAt` | timestamp                           | server time              |
+
+Each entry is written **in the same transaction** as the change it
+describes. A crash can't leave a completed item without its feed entry, and
+two people completing the same item at once produce exactly one entry.

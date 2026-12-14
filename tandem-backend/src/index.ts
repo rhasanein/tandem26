@@ -6,3 +6,4 @@ setGlobalOptions({maxInstances: 10});
 export {createProfile} from "./profiles";
 export {createGroup, removeMember} from "./groups";
 export {createInvite, joinGroup} from "./invites";
+export {addBucketItem, completeBucketItem} from "./bucketList";

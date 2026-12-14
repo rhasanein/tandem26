@@ -4,3 +4,5 @@ import {setGlobalOptions} from "firebase-functions/v2";
 setGlobalOptions({maxInstances: 10});
 
 export {createProfile} from "./profiles";
+export {createGroup, removeMember} from "./groups";
+export {createInvite, joinGroup} from "./invites";

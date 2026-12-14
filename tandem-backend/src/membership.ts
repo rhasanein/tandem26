@@ -14,6 +14,11 @@ export type Role = "owner" | "member";
 
 export const MAX_GROUP_SIZE = 50;
 
+export interface Membership {
+  role: Role;
+  firstName: string;
+}
+
 /**
  * Reference to a member document.
  * @param {string} groupId The group.
@@ -36,14 +41,14 @@ export function memberRef(groupId: string, uid: string): DocumentReference {
  * @param {string} groupId The group.
  * @param {string} uid The caller.
  * @param {Role[]} allowed Roles allowed to perform the action.
- * @return {Promise<Role>} The caller's role.
+ * @return {Promise<Membership>} The caller's role and name.
  */
 export async function requireRole(
   tx: Transaction,
   groupId: string,
   uid: string,
   allowed: Role[] = ["owner", "member"]
-): Promise<Role> {
+): Promise<Membership> {
   const snap = await tx.get(memberRef(groupId, uid));
   if (!snap.exists) {
     throw new HttpsError("not-found", "Group not found.");
@@ -55,7 +60,7 @@ export async function requireRole(
       `Only a group ${allowed.join(" or ")} can do this.`
     );
   }
-  return role;
+  return {role, firstName: snap.get("firstName") as string};
 }
 
 /**
